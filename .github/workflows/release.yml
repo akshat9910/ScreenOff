@@ -1,0 +1,69 @@
+name: Release
+
+# Push a tag like v1.0.0 and this builds the app, zips it, and publishes a
+# GitHub Release with the zip attached. Nothing else to do by hand.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ScreenOff.app
+        run: ./build.sh
+
+      - name: Zip the bundle
+        # ditto keeps the ad-hoc code signature and resource forks intact;
+        # a plain `zip` can break the signature on a .app.
+        run: |
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent ScreenOff.app ScreenOff.zip
+          shasum -a 256 ScreenOff.zip | tee ScreenOff.zip.sha256
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/ScreenOff.zip
+            build/ScreenOff.zip.sha256
+          generate_release_notes: true
+          body: |
+            ## Install
+
+            1. Download `ScreenOff.zip` below and unzip it.
+            2. Drag `ScreenOff.app` into `/Applications`.
+            3. Remove the download quarantine flag, or macOS will refuse to open it:
+
+               ```bash
+               xattr -dr com.apple.quarantine /Applications/ScreenOff.app
+               ```
+
+            4. `open -a ScreenOff`
+
+            The app is signed ad-hoc, not notarised, so step 3 is required. If you
+            would rather not trust a binary, build it yourself — it takes about a
+            minute:
+
+            ```bash
+            git clone https://github.com/akshat9910/ScreenOff.git
+            cd ScreenOff && ./build.sh --install
+            ```
+
+            ## Rescue
+
+            If the built-in display is ever stuck off:
+
+            ```bash
+            /Applications/ScreenOff.app/Contents/MacOS/screenoff-fix
+            ```
+
+            A reboot also always restores it.

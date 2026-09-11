@@ -1,0 +1,56 @@
+name: Bug report
+description: Something did not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: if your built-in display is stuck off right now, run
+        `/Applications/ScreenOff.app/Contents/MacOS/screenoff-fix` — or just
+        reboot. The change is session-scoped, so a reboot always restores it.
+
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model
+      description: Apple menu -> About This Mac. e.g. "MacBook Pro (M4, Mac16,1)"
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.4"
+    validations:
+      required: true
+
+  - type: input
+    id: monitors
+    attributes:
+      label: External monitors attached
+      description: Model, resolution, and how they connect (HDMI, USB-C, dock, daisy chain).
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of the status command
+      description: Run `/Applications/ScreenOff.app/Contents/MacOS/screenoff-fix --status` and paste it here. It changes nothing.
+      render: text
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log lines
+      description: From `~/Library/Logs/ScreenOff.log` — the lines around the problem.
+      render: text
