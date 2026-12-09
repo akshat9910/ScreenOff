@@ -135,13 +135,26 @@ final class Coordinator {
     static let turnOnNotification = Notification.Name("io.github.akshat9910.screenoff.turnOn")
     static let toggleNotification = Notification.Name("io.github.akshat9910.screenoff.toggle")
 
+    /// User requests that are queued or still running. Main thread only.
+    private var userRequestsInFlight = 0
+
     func requestToggle() {
+        // The panel takes a second or two to switch, which is long enough to
+        // press a shortcut twice. Honouring the second press would undo the
+        // first, so a toggle that arrives mid-switch is dropped. Explicit on and
+        // off requests are never dropped.
+        guard userRequestsInFlight == 0 else {
+            Log.shared.info("toggle ignored: the previous request is still in progress")
+            return
+        }
         if store.load().builtinIsOff { requestTurnOn() } else { requestTurnOff() }
     }
 
     func requestTurnOff() {
+        userRequestsInFlight += 1
         controlQueue.async {
             self.performTurnOff(userInitiated: true)
+            DispatchQueue.main.async { self.userRequestsInFlight -= 1 }
         }
     }
 
@@ -151,8 +164,10 @@ final class Coordinator {
         // panel is supposed to be on", stand down, and leave the screen dark.
         // `performRestore` clears the intent only once the panel is verifiably
         // back. Nothing can interleave, because this is a serial queue.
+        userRequestsInFlight += 1
         controlQueue.async {
             self.performRestore(clearIntent: true, userInitiated: true)
+            DispatchQueue.main.async { self.userRequestsInFlight -= 1 }
         }
     }
 
@@ -171,6 +186,9 @@ final class Coordinator {
         var apiAvailable: Bool
         var keepOffAcrossWake: Bool
         var displays: [(id: CGDirectDisplayID, name: String, detail: String, isBuiltin: Bool)]
+
+        /// Turning off needs a working API and a monitor left to look at.
+        var canTurnOff: Bool { apiAvailable && externalCount > 0 }
     }
 
     func currentSnapshot() -> Snapshot {

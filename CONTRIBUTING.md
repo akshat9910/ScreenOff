@@ -37,6 +37,11 @@ opening a pull request:
    *Keep Off After Sleep / Wake* ticked, and comes back with it unticked.
 6. Turn it off, quit the app, relaunch it. It adopts the existing state instead
    of adding a second menu bar icon.
+7. With another app in front, press ⌃⌥D. The panel goes dark; press it again
+   and it returns. Unplug the monitor and press it once more: the Mac beeps and
+   nothing changes.
+8. Record a different combination with *Change Shortcut…*. The new one toggles
+   the panel, the old one no longer does, and the choice survives a relaunch.
 
 If any step leaves you with a dark screen, that is the bug — fix it before
 sending the patch.
