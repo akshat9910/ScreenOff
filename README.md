@@ -63,7 +63,9 @@ No Apple Developer account needed. No dependencies.
 
 ## Usage
 
-Click the menu bar icon, then **Turn Off Built-in Display**.
+Click the menu bar icon, then **Turn Off Built-in Display**. Or press
+**⌃⌥D** (Control-Option-D) from any app; the same shortcut turns it back on.
+Pick a different combination with **Change Shortcut…** in the menu.
 
 That is the whole app. Everything else is automatic:
 
@@ -78,9 +80,10 @@ That is the whole app. Everything else is automatic:
 
 | Item | What it does |
 |---|---|
-| Turn Off / On Built-in Display | The main toggle |
+| Turn Off / On Built-in Display | The main toggle. Also on ⌃⌥D, from any app. |
 | Keep Off After Sleep / Wake | Re-applies the change if macOS switches the panel back on after a wake. On by default. |
 | Launch at Login | Registers the app as a login item |
+| Change Shortcut… | Records a new key combination for the toggle |
 | Reveal Log in Finder | Opens `~/Library/Logs/ScreenOff.log` |
 | Copy Rescue Command | Puts the rescue command on your clipboard |
 
@@ -113,11 +116,17 @@ renders noticeably sharper.
 
 ## Behaviour
 
-- **Menu bar only.** No Dock icon, no window, no keyboard shortcut, no
-  Accessibility or Screen Recording permission requested.
+- **Menu bar only.** No Dock icon, no window, no Accessibility or Screen
+  Recording permission requested.
 - **Manual toggle.** Click the menu bar icon, then *Turn Off Built-in Display*.
+- **Global shortcut.** ⌃⌥D toggles the built-in display from any app, and
+  *Change Shortcut…* lets you record a different combination. It is registered
+  as a Carbon hot key, which needs no permission: macOS only reports that the
+  shortcut was pressed and never shows the app any other key. A second press
+  while the display is still switching is ignored, so an impatient double tap
+  does not undo itself.
 - **Refuses to leave you blind.** The toggle is disabled unless a real external
-  monitor is connected.
+  monitor is connected. The shortcut follows the same rule and just beeps.
 - **Automatic restore, always on.** The built-in display comes back the instant
   the last external monitor is unplugged. Measured at **341 ms** from the
   monitor disappearing to the panel being back.
@@ -282,7 +291,9 @@ anywhere, link them onto your `PATH`:
 ln -sf /Applications/ScreenOff.app/Contents/MacOS/screenoff-fix /usr/local/bin/screenoff-fix
 ```
 
-State lives at `~/Library/Application Support/ScreenOff/state.json`.
+State lives at `~/Library/Application Support/ScreenOff/state.json`. A shortcut
+you recorded yourself is kept in the app's preferences
+(`defaults read io.github.akshat9910.screenoff toggleShortcut`).
 
 ---
 

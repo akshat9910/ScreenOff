@@ -9,6 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var statusItem: NSStatusItem!
     private let coordinator = Coordinator.shared
+    private var toggleCombo = KeyCombo.loadToggle()
+    /// Nil when the system refused the shortcut; the menu then stops advertising it.
+    private var toggleHotKey: GlobalHotKey?
 
     // MARK: - Lifecycle
 
@@ -31,6 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         coordinator.onUserActionError = { [weak self] message in self?.presentError(message) }
         coordinator.start()
         refreshStatusIcon()
+
+        if registerShortcut(toggleCombo) {
+            Log.shared.info("shortcut registered: \(toggleCombo.displayString) toggles the built-in display")
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -82,11 +89,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 : "Built-in display is on"))
         }
 
-        if snapshot.builtinIsOff {
-            menu.addItem(action("Turn On Built-in Display", #selector(turnOn), enabled: true))
-        } else {
-            let canTurnOff = snapshot.apiAvailable && snapshot.externalCount > 0
-            menu.addItem(action("Turn Off Built-in Display", #selector(turnOff), enabled: canTurnOff))
+        let toggle = snapshot.builtinIsOff
+            ? action("Turn On Built-in Display", #selector(turnOn), enabled: true)
+            : action("Turn Off Built-in Display", #selector(turnOff), enabled: snapshot.canTurnOff)
+        if toggleHotKey != nil {
+            toggle.keyEquivalent = toggleCombo.menuKey
+            toggle.keyEquivalentModifierMask = toggleCombo.modifiers
+        }
+        menu.addItem(toggle)
+
+        if !snapshot.builtinIsOff {
             if snapshot.apiAvailable && snapshot.externalCount == 0 {
                 menu.addItem(note("Connect an external monitor first — otherwise"))
                 menu.addItem(note("you would be left with no screen at all."))
@@ -116,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             launch.state = launchAtLoginEnabled ? .on : .off
             menu.addItem(launch)
         }
+        menu.addItem(action("Change Shortcut…", #selector(changeShortcut), enabled: true))
 
         menu.addItem(.separator())
         menu.addItem(action("Reveal Log in Finder", #selector(revealLog), enabled: true))
@@ -159,6 +172,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func turnOff() { coordinator.requestTurnOff() }
     @objc private func turnOn() { coordinator.requestTurnOn() }
+
+    /// The shortcut can be pressed at any time, including when the menu item
+    /// would be greyed out. Apply the same rule here, and beep rather than raise
+    /// an alert, because a stray key press should not steal focus.
+    private func toggleFromShortcut() {
+        let snapshot = coordinator.currentSnapshot()
+        guard snapshot.builtinIsOff || snapshot.canTurnOff else {
+            Log.shared.info("shortcut ignored: the built-in display cannot be turned off right now "
+                          + "(externals=\(snapshot.externalCount) api=\(snapshot.apiAvailable))")
+            NSSound.beep()
+            return
+        }
+        Log.shared.info("shortcut pressed")
+        coordinator.requestToggle()
+    }
+
+    /// Makes `combo` the live shortcut. On refusal nothing is registered at all.
+    @discardableResult
+    private func registerShortcut(_ combo: KeyCombo) -> Bool {
+        // Release the old registration first: the system refuses a combination
+        // this process already holds, which would make re-registering fail.
+        toggleHotKey = nil
+        toggleHotKey = GlobalHotKey(combo) { [weak self] in self?.toggleFromShortcut() }
+        guard toggleHotKey != nil else { return false }
+        toggleCombo = combo
+        return true
+    }
+
+    @objc private func changeShortcut() {
+        let previous = toggleCombo
+        // Stand down while recording, or pressing the current shortcut would
+        // toggle the display instead of landing in the dialog.
+        toggleHotKey = nil
+        NSApp.activate(ignoringOtherApps: true)
+        let chosen = ShortcutPrompt.run(current: previous) ?? previous
+
+        if registerShortcut(chosen) {
+            guard chosen != previous else { return }
+            chosen.saveAsToggle()
+            Log.shared.info("shortcut changed: \(previous.displayString) -> \(chosen.displayString)")
+            return
+        }
+
+        registerShortcut(previous)
+        guard chosen != previous else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "That shortcut could not be used"
+        alert.informativeText = "macOS refused \(chosen.displayString). "
+            + "The shortcut is still \(previous.displayString)."
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
 
     @objc private func toggleKeepOff() {
         coordinator.setKeepOffAcrossWake(!coordinator.currentSnapshot().keepOffAcrossWake)
