@@ -9,9 +9,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var statusItem: NSStatusItem!
     private let coordinator = Coordinator.shared
-    private var toggleCombo = KeyCombo.loadToggle()
-    /// Nil when the system refused the shortcut; the menu then stops advertising it.
-    private var toggleHotKey: GlobalHotKey?
+    private let brightness = BrightnessController.shared
+
+    private lazy var toggleShortcut = ShortcutBinding(
+        name: "Turn Display Off / On", defaultsKey: "toggleShortcut", fallback: .defaultToggle
+    ) { [weak self] in self?.toggleFromShortcut() }
+    private lazy var brightnessUpShortcut = ShortcutBinding(
+        name: "Brightness Up", defaultsKey: "brightnessUpShortcut", fallback: .defaultBrightnessUp
+    ) { [weak self] in self?.stepBrightness(+1) }
+    private lazy var brightnessDownShortcut = ShortcutBinding(
+        name: "Brightness Down", defaultsKey: "brightnessDownShortcut", fallback: .defaultBrightnessDown
+    ) { [weak self] in self?.stepBrightness(-1) }
+    private lazy var shortcuts = [toggleShortcut, brightnessUpShortcut, brightnessDownShortcut]
+
+    // The brightness part of the menu, kept so it can change while the menu is open.
+    private var brightnessSlider: BrightnessSliderView?
+    private var brightnessSliderItem: NSMenuItem?
+    private var brightnessTypeItem: NSMenuItem?
+    private var brightnessNoteItem: NSMenuItem?
 
     // MARK: - Lifecycle
 
@@ -30,13 +45,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.statusItem.button?.performClick(nil)
         }
 
-        coordinator.onChange = { [weak self] in self?.refreshStatusIcon() }
+        coordinator.onChange = { [weak self] in
+            self?.refreshStatusIcon()
+            self?.refreshBrightnessAfterDisplayChange()
+        }
         coordinator.onUserActionError = { [weak self] message in self?.presentError(message) }
         coordinator.start()
         refreshStatusIcon()
 
-        if registerShortcut(toggleCombo) {
-            Log.shared.info("shortcut registered: \(toggleCombo.displayString) toggles the built-in display")
+        brightness.onChange = { [weak self] in self?.syncBrightnessItems() }
+        brightness.refresh()
+
+        for shortcut in shortcuts where shortcut.activate() {
+            Log.shared.info("shortcut registered: \(shortcut.combo.displayString) — \(shortcut.name)")
         }
     }
 
@@ -92,9 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let toggle = snapshot.builtinIsOff
             ? action("Turn On Built-in Display", #selector(turnOn), enabled: true)
             : action("Turn Off Built-in Display", #selector(turnOff), enabled: snapshot.canTurnOff)
-        if toggleHotKey != nil {
-            toggle.keyEquivalent = toggleCombo.menuKey
-            toggle.keyEquivalentModifierMask = toggleCombo.modifiers
+        if toggleShortcut.isLive {
+            toggle.keyEquivalent = toggleShortcut.combo.menuKey
+            toggle.keyEquivalentModifierMask = toggleShortcut.combo.modifiers
         }
         menu.addItem(toggle)
 
@@ -104,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(note("you would be left with no screen at all."))
             }
         }
+
+        addBrightnessSection(to: menu, externalCount: snapshot.externalCount)
 
         menu.addItem(.separator())
         menu.addItem(header("Displays"))
@@ -128,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             launch.state = launchAtLoginEnabled ? .on : .off
             menu.addItem(launch)
         }
-        menu.addItem(action("Change Shortcut…", #selector(changeShortcut), enabled: true))
+        menu.addItem(shortcutsItem())
 
         menu.addItem(.separator())
         menu.addItem(action("Reveal Log in Finder", #selector(revealLog), enabled: true))
@@ -168,6 +191,92 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
+    // MARK: - Brightness section of the menu
+
+    private func addBrightnessSection(to menu: NSMenu, externalCount: Int) {
+        brightnessSlider = nil
+        brightnessSliderItem = nil
+        brightnessTypeItem = nil
+        brightnessNoteItem = nil
+        // No external monitor, nothing to adjust.
+        guard externalCount > 0 else { return }
+
+        menu.addItem(.separator())
+        menu.addItem(header("External brightness"))
+
+        let slider = BrightnessSliderView(level: brightness.level ?? 0) { [weak self] level, released in
+            // Mid-drag the monitor is left alone; it hears the value once the
+            // slider rests or is let go.
+            if released { self?.brightness.set(level) } else { self?.brightness.setWhenSteady(level) }
+        }
+        let sliderItem = NSMenuItem()
+        sliderItem.view = slider
+        menu.addItem(sliderItem)
+
+        let typeItem = action("Set Brightness…", #selector(typeBrightness), enabled: true)
+        menu.addItem(typeItem)
+
+        let noteItem = note("This monitor does not accept brightness commands.")
+        menu.addItem(noteItem)
+
+        brightnessSlider = slider
+        brightnessSliderItem = sliderItem
+        brightnessTypeItem = typeItem
+        brightnessNoteItem = noteItem
+        syncBrightnessItems()
+
+        // The level may have been changed with the monitor's own buttons since
+        // the last look. The answer arrives while the menu is already open.
+        brightness.refresh()
+    }
+
+    /// Shows either the slider or the "does not accept" note, never both, and
+    /// neither while the monitor has not been asked yet.
+    private func syncBrightnessItems() {
+        let level = brightness.level
+        brightnessSliderItem?.isHidden = level == nil
+        brightnessTypeItem?.isHidden = level == nil
+        brightnessNoteItem?.isHidden = level != nil || !brightness.hasAsked
+        if let level { brightnessSlider?.show(level) }
+    }
+
+    /// A monitor that was just plugged in, or is re-syncing because the built-in
+    /// panel went away, can take a moment before it answers. Ask now and again
+    /// shortly after.
+    private func refreshBrightnessAfterDisplayChange() {
+        brightness.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.brightness.refresh()
+        }
+    }
+
+    // MARK: - Shortcuts submenu
+
+    private func shortcutsItem() -> NSMenuItem {
+        let submenu = NSMenu()
+        submenu.addItem(header("Click a shortcut to change it"))
+        for shortcut in shortcuts {
+            let title = "\(shortcut.name):  \(shortcut.combo.displayString)"
+                + (shortcut.isLive ? "" : "  (not active)")
+            let item = action(title, #selector(changeShortcut(_:)), enabled: true)
+            item.representedObject = shortcut
+            submenu.addItem(item)
+        }
+
+        submenu.addItem(.separator())
+        submenu.addItem(header("Brightness change per press"))
+        for choice in BrightnessController.stepChoices {
+            let item = action("\(choice)%", #selector(chooseBrightnessStep(_:)), enabled: true)
+            item.tag = choice
+            item.state = choice == brightness.stepSize ? .on : .off
+            submenu.addItem(item)
+        }
+
+        let parent = NSMenuItem(title: "Shortcuts", action: nil, keyEquivalent: "")
+        parent.submenu = submenu
+        return parent
+    }
+
     // MARK: - Menu actions
 
     @objc private func turnOff() { coordinator.requestTurnOff() }
@@ -188,40 +297,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         coordinator.requestToggle()
     }
 
-    /// Makes `combo` the live shortcut. On refusal nothing is registered at all.
-    @discardableResult
-    private func registerShortcut(_ combo: KeyCombo) -> Bool {
-        // Release the old registration first: the system refuses a combination
-        // this process already holds, which would make re-registering fail.
-        toggleHotKey = nil
-        toggleHotKey = GlobalHotKey(combo) { [weak self] in self?.toggleFromShortcut() }
-        guard toggleHotKey != nil else { return false }
-        toggleCombo = combo
-        return true
+    /// One press of a brightness shortcut. `direction` is +1 or -1.
+    private func stepBrightness(_ direction: Int) {
+        brightness.step(direction) { result in
+            switch result {
+            case .changed(let level), .atLimit(let level):
+                BrightnessOverlay.shared.show(level: level)
+            case .unavailable:
+                Log.shared.info("brightness shortcut ignored: no external monitor answers")
+                NSSound.beep()
+            }
+        }
     }
 
-    @objc private func changeShortcut() {
-        let previous = toggleCombo
-        // Stand down while recording, or pressing the current shortcut would
-        // toggle the display instead of landing in the dialog.
-        toggleHotKey = nil
+    /// Jumps straight to a typed level, which is one command to the monitor.
+    @objc private func typeBrightness() {
+        guard let current = brightness.level else { return }
         NSApp.activate(ignoringOtherApps: true)
-        let chosen = ShortcutPrompt.run(current: previous) ?? previous
+        guard let level = BrightnessPrompt.run(current: current) else { return }
+        Log.shared.info("brightness typed: \(current)% -> \(level)%")
+        brightness.set(level)
+    }
 
-        if registerShortcut(chosen) {
-            guard chosen != previous else { return }
-            chosen.saveAsToggle()
-            Log.shared.info("shortcut changed: \(previous.displayString) -> \(chosen.displayString)")
+    @objc private func chooseBrightnessStep(_ sender: NSMenuItem) {
+        brightness.stepSize = sender.tag
+        Log.shared.info("brightness step = \(sender.tag)%")
+    }
+
+    @objc private func changeShortcut(_ sender: NSMenuItem) {
+        guard let shortcut = sender.representedObject as? ShortcutBinding else { return }
+        let previous = shortcut.combo
+        // Stand all of them down while recording. macOS swallows a registered
+        // combination, so pressing one would run its action instead of landing
+        // in the dialog.
+        shortcuts.forEach { $0.suspend() }
+        NSApp.activate(ignoringOtherApps: true)
+        let chosen = ShortcutPrompt.run(name: shortcut.name, current: previous)
+
+        // The others go back first, so that a combination one of them already
+        // uses is refused below instead of being taken away from it.
+        for other in shortcuts where other !== shortcut { other.activate() }
+
+        guard let chosen, chosen != previous else {
+            shortcut.activate()
+            return
+        }
+        if shortcut.change(to: chosen) {
+            Log.shared.info("shortcut changed: \(shortcut.name) "
+                          + "\(previous.displayString) -> \(chosen.displayString)")
             return
         }
 
-        registerShortcut(previous)
-        guard chosen != previous else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "That shortcut could not be used"
-        alert.informativeText = "macOS refused \(chosen.displayString). "
-            + "The shortcut is still \(previous.displayString)."
+        alert.informativeText = "macOS refused \(chosen.displayString). It may already belong to "
+            + "another ScreenOff shortcut.\n\n“\(shortcut.name)” is still \(previous.displayString)."
         alert.addButton(withTitle: "OK")
         alert.runModal()
     }
@@ -255,7 +386,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor is unplugged, when the app quits, and — via a separate watchdog \
         process — even if the app is force-killed.
 
+        It can also set the brightness of external monitors, by sending them the \
+        same command their own buttons do.
+
         Display API: \(symbol?.symbolName ?? "unavailable") (\(symbol?.libraryName ?? "-"))
+        Brightness API: \(PrivateI2CAPI.isAvailable ? "IOAVService" : "unavailable")
         Change scope: forSession — a reboot always restores the panel.
         Log: \(Log.fileURL.path)
         State: \(StateStore.fileURL.path)

@@ -40,8 +40,18 @@ opening a pull request:
 7. With another app in front, press ⌃⌥D. The panel goes dark; press it again
    and it returns. Unplug the monitor and press it once more: the Mac beeps and
    nothing changes.
-8. Record a different combination with *Change Shortcut…*. The new one toggles
-   the panel, the old one no longer does, and the choice survives a relaunch.
+8. Record a different combination under *Shortcuts*. The new one toggles the
+   panel, the old one no longer does, and the choice survives a relaunch.
+9. Drag the *External brightness* slider. The backlight follows once the slider
+   pauses or is released, and the monitor's own on-screen menu shows the same
+   number. The log shows one `brightness: sending` line per drag, not one per
+   step.
+10. Pick *Set Brightness…*, type `25` and press Return. The backlight jumps
+    there, with a single `brightness: sending 25%` line in the log.
+11. Press ⌃⌥↑ and ⌃⌥↓ with another app in front. The backlight moves one step,
+    a bubble shows the level, and it stops cleanly at 0% and 100%.
+12. Change the brightness with the monitor's own buttons, then open the menu.
+    The slider shows the new level.
 
 If any step leaves you with a dark screen, that is the bug — fix it before
 sending the patch.
@@ -66,6 +76,13 @@ at a dark laptop with no way back.
    (`CFRunLoopRun()`), not `dispatchMain()`. CoreGraphics caches the display
    list per process and invalidates it from a run loop source, so a poller
    without a run loop reads stale data forever.
+7. **Keep brightness out of the on/off path.** `ExternalBrightness` talks to a
+   slow, optional side channel. Nothing in `Coordinator.reconcile`, the watchdog
+   or the rescue tool may call it or wait on it.
+8. **Never change brightness without the user asking, and never in a loop.**
+   Each command may be one write to a memory chip in the monitor with a limited
+   number of rewrites. Go through `BrightnessController`, which drops commands
+   the monitor would not notice and holds a dragged control until it rests.
 
 ## Code layout
 

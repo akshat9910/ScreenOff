@@ -4,12 +4,12 @@ import AppKit
 enum ShortcutPrompt {
     /// Blocks until the user saves or cancels. Returns nil on cancel.
     ///
-    /// The caller must unregister the current global shortcut first. While it is
-    /// registered macOS swallows that combination, so pressing it here would
-    /// toggle the display instead of being recorded.
-    static func run(current: KeyCombo) -> KeyCombo? {
+    /// The caller must unregister the app's global shortcuts first. While one is
+    /// registered macOS swallows that combination, so pressing it here would run
+    /// its action instead of being recorded.
+    static func run(name: String, current: KeyCombo) -> KeyCombo? {
         let alert = NSAlert()
-        alert.messageText = "Change Shortcut"
+        alert.messageText = "Shortcut for “\(name)”"
         alert.informativeText = "Hold ⌃, ⌥ or ⌘ and press a key. "
             + "Pick something your other apps do not already use."
         alert.addButton(withTitle: "Save")
