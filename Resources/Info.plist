@@ -26,6 +26,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Local build. Uses private CoreGraphics APIs; not App Store compatible.</string>
+    <string>Local build. Uses private Apple APIs; not App Store compatible.</string>
 </dict>
 </plist>
