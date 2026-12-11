@@ -70,11 +70,11 @@ public enum DisplayInfo {
     /// True for the synthetic display WindowServer conjures when no real display
     /// is attached, so that the desktop still has somewhere to exist.
     ///
-    /// Measured on macOS 26.4 / M4 with every display disabled. The phantom
-    /// reported vendor "unkn", model "virt", serial 0, unit number 0 and exactly
-    /// one display mode, while the real monitor reported a DELL vendor ID, a real
-    /// serial, and 85 modes. Its *physical size* looked plausible (677 x 381 mm),
-    /// so size is deliberately not part of the test.
+    /// Measured on macOS 26 on Apple Silicon with every display disabled. The
+    /// phantom reported vendor "unkn", model "virt", serial 0, unit number 0 and
+    /// exactly one display mode, while the real monitor reported its maker's
+    /// vendor ID, a real serial, and dozens of modes. Its *physical size* looked
+    /// plausible (677 x 381 mm), so size is deliberately not part of the test.
     public static func isPhantom(_ id: CGDirectDisplayID) -> Bool {
         guard CGDisplayIsBuiltin(id) == 0 else { return false }
         if CGDisplayVendorNumber(id) == phantomVendor, CGDisplayModelNumber(id) == phantomModel {
@@ -82,8 +82,8 @@ public enum DisplayInfo {
         }
         // Defensive second test, in case a future macOS changes those markers.
         // The cheap identity checks come first on purpose: this runs on every
-        // reconcile tick, and copying a real monitor's mode list (85 modes on
-        // the Dell used for testing) once a second would be pure waste.
+        // reconcile tick, and copying a real monitor's mode list (dozens of
+        // modes on the one used for testing) once a second would be pure waste.
         guard CGDisplaySerialNumber(id) == 0, CGDisplayUnitNumber(id) == 0 else { return false }
         let modeCount = (CGDisplayCopyAllDisplayModes(id, nil) as? [CGDisplayMode])?.count ?? 0
         return modeCount <= 1

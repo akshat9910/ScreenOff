@@ -8,7 +8,7 @@ import Foundation
 /// works. It stages an enable/disable change for one display inside a standard
 /// CoreGraphics display-configuration transaction.
 ///
-/// Verified on macOS 26.4 / Apple M4: disabling the built-in panel removes it
+/// Verified on macOS 26 on Apple Silicon: disabling the built-in panel removes it
 /// from `CGGetOnlineDisplayList` entirely, which is a real disconnect rather
 /// than a black-but-still-rendering screen.
 ///

@@ -5,17 +5,21 @@
 [![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey.svg)](#requirements)
 [![Download](https://img.shields.io/github/v/release/akshat9910/ScreenOff?label=download)](https://github.com/akshat9910/ScreenOff/releases/latest)
 
-Turns your MacBook's built-in display **completely off** while an external
-monitor is connected — with the lid **open**, on battery or on power, with no
-external keyboard or mouse required.
+Two things macOS will not do for a MacBook with an external monitor, in one
+small menu bar app:
 
-It also sets the **brightness of that external monitor**, from the menu bar or
-the keyboard, which macOS itself only offers for Apple's own displays.
+- **Turn the built-in display completely off** while the monitor is connected —
+  with the lid **open**, on battery or on power, with no external keyboard or
+  mouse required.
+- **Change the external monitor's brightness**, from the menu bar or the
+  keyboard. macOS itself only offers this for Apple's own displays.
 
-Free, open source, and it does the real disconnect rather than the dim-and-mirror
-trick. Menu bar only. No Accessibility or Screen Recording permission requested.
+Free and open source. The switch is a real disconnect rather than the
+dim-and-mirror trick, and the brightness is the monitor's real backlight rather
+than a software dim. Menu bar only. No Accessibility or Screen Recording
+permission requested.
 
-Built and verified on a **MacBook Pro (M4, Mac16,1), macOS 26.4**.
+Built and verified on an **Apple Silicon MacBook Pro**, on macOS 26 and 27.
 
 ---
 
@@ -56,7 +60,7 @@ Then tick *Launch at Login* in the menu if you want it always available.
 
 ### Requirements
 
-- macOS 13 or later (developed and tested on macOS 26.4)
+- macOS 13 or later (developed and tested on macOS 26 and 27)
 - Apple Silicon or Intel — Apple Silicon is what has been verified
 - Xcode command line tools, for building only: `xcode-select --install`
 
@@ -145,7 +149,7 @@ renders to it. No mirroring is involved, so there is no shared resolution to
 untangle when the monitor goes away.
 
 A pleasant side effect: while the built-in panel is disconnected, the external
-monitor is freed from the mirror constraint. On the test machine the Dell's
+monitor is freed from the mirror constraint. On the test machine the monitor's
 backing store went from `2560x1440` to `5120x2880`, i.e. true HiDPI, so text
 renders noticeably sharper.
 
@@ -221,12 +225,12 @@ they are real.
   crashing, and your displays are untouched.
 - **Not sandboxed, not on the App Store, not notarised.** A consequence of the
   private API, not an oversight. That is why the `xattr` step above exists.
-- **Verified on one machine.** MacBook Pro M4 (Mac16,1) on macOS 26.4. It should
+- **Verified on one machine.** An Apple Silicon MacBook Pro, on macOS 26 and 27. It should
   work on any Apple Silicon or Intel Mac on macOS 13+, but that is untested.
   Reports from other hardware are welcome — [open an issue](https://github.com/akshat9910/ScreenOff/issues).
 - **Brightness uses a second private API, and needs a monitor that listens.**
   The control channel is reached through `IOAVService`, which exists only on
-  Apple Silicon. Verified on a Dell SE2726D over HDMI on macOS 27.2.1. It moves
+  Apple Silicon. Verified with a Dell monitor over HDMI. It moves
   several monitors together, but that is untested with more than one.
 - **Each brightness change may cost the monitor one write to its settings
   memory.** That memory can only be rewritten a limited number of times. No

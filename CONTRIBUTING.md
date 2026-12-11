@@ -2,7 +2,9 @@
 
 ## Before you start
 
-This app calls a private Apple API. That has two consequences for contributions:
+This app calls private Apple APIs: one to switch the built-in display off, one
+to reach an external monitor's brightness. That has two consequences for
+contributions:
 
 - It cannot be sandboxed or shipped on the App Store. Do not send patches that
   try; they cannot work.
