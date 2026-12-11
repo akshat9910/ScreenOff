@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The single private symbol this app depends on.
+/// The private symbol the on/off switch depends on.
 ///
 /// `SLSConfigureDisplayEnabled` (SkyLight) and `CGSConfigureDisplayEnabled`
 /// (CoreGraphics) resolve to the same implementation address, so either name

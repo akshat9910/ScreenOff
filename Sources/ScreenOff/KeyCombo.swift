@@ -13,8 +13,15 @@ struct KeyCombo: Codable, Equatable {
 
     private static let recordable: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
 
-    /// ⌃⌥D — what the toggle uses until the user picks something else.
+    // What each shortcut is until the user records something else.
+    /// ⌃⌥D
     static let defaultToggle = KeyCombo(keyCode: kVK_ANSI_D, menuKey: "d", modifiers: [.control, .option])
+    /// ⌃⌥↑
+    static let defaultBrightnessUp = KeyCombo(
+        keyCode: kVK_UpArrow, menuKey: "\u{F700}", modifiers: [.control, .option])
+    /// ⌃⌥↓
+    static let defaultBrightnessDown = KeyCombo(
+        keyCode: kVK_DownArrow, menuKey: "\u{F701}", modifiers: [.control, .option])
 
     init(keyCode: Int, menuKey: String, modifiers: NSEvent.ModifierFlags) {
         self.keyCode = keyCode
@@ -75,17 +82,15 @@ struct KeyCombo: Codable, Equatable {
 
     // MARK: - Remembering the user's choice
 
-    private static let defaultsKey = "toggleShortcut"
-
-    /// The shortcut the user chose, or the default if they never chose one.
-    static func loadToggle(from defaults: UserDefaults = .standard) -> KeyCombo {
-        guard let data = defaults.data(forKey: defaultsKey),
-              let combo = try? JSONDecoder().decode(KeyCombo.self, from: data) else { return .defaultToggle }
+    /// The shortcut saved under `key`, or `fallback` if none was ever recorded.
+    static func load(_ key: String, fallback: KeyCombo, from defaults: UserDefaults = .standard) -> KeyCombo {
+        guard let data = defaults.data(forKey: key),
+              let combo = try? JSONDecoder().decode(KeyCombo.self, from: data) else { return fallback }
         return combo
     }
 
-    func saveAsToggle(to defaults: UserDefaults = .standard) {
+    func save(as key: String, to defaults: UserDefaults = .standard) {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        defaults.set(data, forKey: KeyCombo.defaultsKey)
+        defaults.set(data, forKey: key)
     }
 }

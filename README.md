@@ -9,6 +9,9 @@ Turns your MacBook's built-in display **completely off** while an external
 monitor is connected — with the lid **open**, on battery or on power, with no
 external keyboard or mouse required.
 
+It also sets the **brightness of that external monitor**, from the menu bar or
+the keyboard, which macOS itself only offers for Apple's own displays.
+
 Free, open source, and it does the real disconnect rather than the dim-and-mirror
 trick. Menu bar only. No Accessibility or Screen Recording permission requested.
 
@@ -65,9 +68,8 @@ No Apple Developer account needed. No dependencies.
 
 Click the menu bar icon, then **Turn Off Built-in Display**. Or press
 **⌃⌥D** (Control-Option-D) from any app; the same shortcut turns it back on.
-Pick a different combination with **Change Shortcut…** in the menu.
 
-That is the whole app. Everything else is automatic:
+Everything else about the switch is automatic:
 
 - The toggle is **disabled unless a real external monitor is connected**, so you
   cannot leave yourself with no screen.
@@ -76,14 +78,49 @@ That is the whole app. Everything else is automatic:
 - The built-in display **comes back if the app crashes**, via a separate
   watchdog process.
 
+### External monitor brightness
+
+Three ways, all in or from the menu bar:
+
+- Drag the **External brightness** slider. The monitor follows when the slider
+  pauses or you let go.
+- Pick **Set Brightness…** and type the level you want, for example `25`.
+- Press **⌃⌥↑** and **⌃⌥↓** from any app. Each press moves the level by 10% and
+  shows a small bubble with the new level.
+
+This changes the monitor's real backlight, the same setting its own buttons
+change, not a software dim. The monitor remembers the level itself.
+
+Typing a level is the gentlest on the monitor: going from 75 to 25 is one
+command, where five shortcut presses are five. See *Known limits* for why that
+can matter.
+
+- The slider appears only when a monitor answers. Some docks, adapters and TVs
+  do not pass brightness commands through, and then the menu says so instead.
+- With more than one external monitor, the one slider moves all of them.
+
+### Shortcuts
+
+All three shortcuts work from any app, and all three can be changed: open
+**Shortcuts** in the menu, click one, and press the new combination. The same
+submenu sets how far one brightness press moves, from 1% to 25%.
+
+| Shortcut | Default |
+|---|---|
+| Turn the built-in display off / on | ⌃⌥D |
+| Brightness up | ⌃⌥↑ |
+| Brightness down | ⌃⌥↓ |
+
 ### Menu options
 
 | Item | What it does |
 |---|---|
 | Turn Off / On Built-in Display | The main toggle. Also on ⌃⌥D, from any app. |
+| External brightness | Slider for the backlight of the external monitor |
+| Set Brightness… | Type an exact level from 0 to 100 |
 | Keep Off After Sleep / Wake | Re-applies the change if macOS switches the panel back on after a wake. On by default. |
 | Launch at Login | Registers the app as a login item |
-| Change Shortcut… | Records a new key combination for the toggle |
+| Shortcuts | Re-record any of the three shortcuts, and pick the brightness step |
 | Reveal Log in Finder | Opens `~/Library/Logs/ScreenOff.log` |
 | Copy Rescue Command | Puts the rescue command on your clipboard |
 
@@ -116,15 +153,22 @@ renders noticeably sharper.
 
 ## Behaviour
 
-- **Menu bar only.** No Dock icon, no window, no Accessibility or Screen
+- **Menu bar only.** No Dock icon, no main window, no Accessibility or Screen
   Recording permission requested.
 - **Manual toggle.** Click the menu bar icon, then *Turn Off Built-in Display*.
-- **Global shortcut.** ⌃⌥D toggles the built-in display from any app, and
-  *Change Shortcut…* lets you record a different combination. It is registered
-  as a Carbon hot key, which needs no permission: macOS only reports that the
-  shortcut was pressed and never shows the app any other key. A second press
-  while the display is still switching is ignored, so an impatient double tap
-  does not undo itself.
+- **Global shortcuts.** ⌃⌥D toggles the built-in display from any app, and the
+  *Shortcuts* submenu lets you record a different combination. They are
+  registered as Carbon hot keys, which need no permission: macOS only reports
+  that a shortcut was pressed and never shows the app any other key. A second
+  toggle press while the display is still switching is ignored, so an impatient
+  double tap does not undo itself.
+- **External brightness over DDC/CI.** The slider and the ⌃⌥↑ / ⌃⌥↓ shortcuts
+  send the monitor the standard "set luminance" command over the control channel
+  inside the display cable. The app is sparing with those commands: a dragged
+  slider sends one when it comes to rest, a typed level is one, a level the
+  monitor already has sends none, and nothing ever changes brightness on its
+  own. The brightness code is separate from the on/off logic and the watchdog:
+  if it fails, the slider is simply not shown.
 - **Refuses to leave you blind.** The toggle is disabled unless a real external
   monitor is connected. The shortcut follows the same rule and just beeps.
 - **Automatic restore, always on.** The built-in display comes back the instant
@@ -180,6 +224,25 @@ they are real.
 - **Verified on one machine.** MacBook Pro M4 (Mac16,1) on macOS 26.4. It should
   work on any Apple Silicon or Intel Mac on macOS 13+, but that is untested.
   Reports from other hardware are welcome — [open an issue](https://github.com/akshat9910/ScreenOff/issues).
+- **Brightness uses a second private API, and needs a monitor that listens.**
+  The control channel is reached through `IOAVService`, which exists only on
+  Apple Silicon. Verified on a Dell SE2726D over HDMI on macOS 27.2.1. It moves
+  several monitors together, but that is untested with more than one.
+- **Each brightness change may cost the monitor one write to its settings
+  memory.** That memory can only be rewritten a limited number of times. No
+  manufacturer publishes the number; the figure usually quoted, 100,000, is an
+  estimate, and there are no confirmed reports of a monitor killed this way.
+  Changing brightness by hand a few dozen times a day is far inside any
+  estimate. What to avoid is automation that changes it continuously, which
+  this app deliberately does not offer.
+- **The brightness shortcuts cannot be the Mac's own brightness keys.** Taking
+  those over needs the Accessibility permission, which this app does not ask
+  for. On a MacBook keyboard F1 and F2 *are* those keys unless Fn is held, and
+  macOS already uses ⌘ with brightness-down to toggle mirroring. A shortcut such
+  as ⌘F1 therefore only fires as Fn-⌘-F1, or after switching the function keys
+  to standard behaviour in System Settings.
+- **No hold-to-repeat.** Holding a brightness shortcut moves one step, not a
+  stream of them.
 - **No automated tests.** The behaviour is about real displays being physically
   disconnected, which a CI runner cannot do. CI checks that it builds and that
   the signature is valid; everything else is the manual checklist in
@@ -291,9 +354,10 @@ anywhere, link them onto your `PATH`:
 ln -sf /Applications/ScreenOff.app/Contents/MacOS/screenoff-fix /usr/local/bin/screenoff-fix
 ```
 
-State lives at `~/Library/Application Support/ScreenOff/state.json`. A shortcut
-you recorded yourself is kept in the app's preferences
-(`defaults read io.github.akshat9910.screenoff toggleShortcut`).
+State lives at `~/Library/Application Support/ScreenOff/state.json`. Shortcuts
+you recorded yourself and the brightness step are kept in the app's preferences
+(`defaults read io.github.akshat9910.screenoff`). The brightness level is not
+stored anywhere: the monitor keeps it.
 
 ---
 
